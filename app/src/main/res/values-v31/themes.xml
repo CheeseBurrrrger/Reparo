@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+
+    <style name="Theme.App.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splashbgcolor</item>
+        <item name="postSplashScreenTheme">@style/Theme.Reparo</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/reparo
+        </item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/vectorbgcolor</item>
+    </style>
+<!--    <style name="Theme.App.Starting" parent="Theme.SplashScreen">-->
+<!--        <item name="windowSplashScreenBackground">@color/white</item>-->
+<!--        <item name="android:windowFullscreen">true</item>-->
+<!--        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_screen</item>-->
+<!--        <item name="postSplashScreenTheme">@style/Theme.Reparo</item>-->
+<!--    </style>-->
+</resources>
