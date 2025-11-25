@@ -1,5 +1,8 @@
 package com.example.reparo.ui.view
 
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.Composable
 
 import androidx.compose.foundation.background
@@ -13,9 +16,11 @@ import androidx.compose.material.icons.Icons
 //import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -28,11 +33,16 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.reparo.ui.navigation.Explore
 import com.example.reparo.ui.navigation.Login
+import com.example.reparo.ui.viewmodel.AuthState
+import com.example.reparo.ui.viewmodel.AuthViewModel
 
 @Composable
 fun SignUpScreen(
-    navController: NavController
+    navController: NavController,
+    authViewModel: AuthViewModel
 ) {
+    val authState = authViewModel.authState.observeAsState()
+    val context = LocalContext.current
     var email by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -40,8 +50,17 @@ fun SignUpScreen(
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val isLoading = authState.value is AuthState.Loading
 
 
+    LaunchedEffect(authState.value) {
+        when(authState.value){
+            is AuthState.Authenticated -> navController.navigate(Explore)
+            is AuthState.Error -> Toast.makeText(context,
+                (authState.value as AuthState.Error).message, Toast.LENGTH_SHORT).show()
+            else -> Unit
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -134,29 +153,56 @@ fun SignUpScreen(
             onDone = { keyboardController?.hide() },
         )
         Spacer(modifier = Modifier.height(40.dp))
+        val buttonWidth by animateDpAsState(
+            targetValue = if (isLoading) 56.dp else 350.dp,
+            label = "button_width_anim"
+        )
+
+        val buttonCorner by animateDpAsState(
+            targetValue = if (isLoading) 28.dp else 28.dp,
+            label = "button_corner_anim"
+        )
+
         Button(
             onClick = {
-                navController.navigate(Explore)
-                      },
+                authViewModel.signup(email, password)
+            },
             modifier = Modifier
-                .fillMaxWidth()
+                .width(buttonWidth)
                 .height(56.dp)
-                .border(
-                    width = 2.dp,
-                    color = Color(0xFF6200EE),
-                    shape = RoundedCornerShape(28.dp)
-                ),
+                .align(Alignment.CenterHorizontally),
+            shape = RoundedCornerShape(buttonCorner),
+            contentPadding = PaddingValues(0.dp),
+            enabled = !isLoading,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color.Transparent
-            ),
-            shape = RoundedCornerShape(28.dp)
-        ) {
-            Text(
-                text = "Sign Up",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.Black
+                containerColor = Color(0xFF6200EE),
+                disabledContainerColor = Color(0xFF6200EE)
             )
+        ) {
+            AnimatedContent(
+                targetState = isLoading,
+                label = "button_content"
+            ) { loading ->
+                if (loading) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(40.dp),
+                            strokeWidth = 4.dp,
+                            color = Color.White
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "Sign Up",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))

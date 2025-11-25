@@ -9,13 +9,19 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.reparo.ui.view.ExploreScreen
 import com.example.reparo.ui.view.LoginScreen
+import com.example.reparo.ui.view.ManualScreen
+import com.example.reparo.ui.view.ManualViewerScreen
+import com.example.reparo.ui.view.MyUploadsScreen
+import com.example.reparo.ui.view.ProfileScreen
 import com.example.reparo.ui.view.SignUpScreen
 import com.example.reparo.ui.view.SplashScreenPager
+import com.example.reparo.ui.viewmodel.AuthViewModel
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -32,9 +38,14 @@ object Upload
 object Profile
 @Serializable
 object Start
+@Serializable
+object ManualViewer
+@Serializable
+object MyManual
 
 @Composable
 fun AppNavigation(){
+    val authViewModel = viewModel<AuthViewModel>()
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = Start,
         enterTransition = {
@@ -114,33 +125,53 @@ fun AppNavigation(){
             })
         }
         composable<Registration>{
+//            val authViewModel = viewModel<AuthViewModel>()
             SignUpScreen(
-                navController
+                navController,
+                authViewModel
             )
         }
         composable<Login>{
             LoginScreen(
-                navController
+                navController,
+                authViewModel
             )
         }
         composable<Manual>{
-            SignUpScreen(
-                navController
+            ManualScreen(
+                navController,
+                authViewModel
             )
         }
-        composable<Upload>{
-            SignUpScreen(
-                navController
-            )
-        }
+//        composable<Upload>{
+//            SignUpScreen(
+//                navController
+//            )
+//        }
         composable<Profile>{
-            SignUpScreen(
-                navController
+            ProfileScreen(
+                navController,
+                authViewModel
             )
         }
         composable<Explore> {
             ExploreScreen(
-                navController
+                navController,
+                authViewModel
+            )
+        }
+        composable<MyManual> {
+            MyUploadsScreen(
+                navController,
+                authViewModel
+            )
+        }
+
+        composable<ManualViewer> {
+            ManualViewerScreen(
+                navController,
+                authViewModel,
+                ""
             )
         }
     }

@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     id("org.jetbrains.kotlin.plugin.serialization") version "1.9.20"
+    alias(libs.plugins.google.gms.google.services)
 }
 
 android {
@@ -41,6 +42,9 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.compose.foundation.layout)
+    implementation(libs.firebase.auth)
+    implementation(libs.androidx.compose.runtime.livedata)
     val nav_version = "2.9.6"
 
     implementation(libs.androidx.core.ktx)

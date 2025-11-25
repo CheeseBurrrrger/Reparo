@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "108786160340",
+    "project_id": "reparo-5c1c7",
+    "storage_bucket": "reparo-5c1c7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:108786160340:android:aa8088fd7c98f9bd70a141",
+        "android_client_info": {
+          "package_name": "com.example.reparo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "108786160340-skijdu95vg3v77f7u46iaki7bu4c67nl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKlsNtE3FC0-xNDcnWcRBSix1-J73IdXI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "108786160340-skijdu95vg3v77f7u46iaki7bu4c67nl.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

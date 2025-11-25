@@ -1,5 +1,8 @@
 package com.example.reparo.ui.view
 
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -23,18 +27,22 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -47,16 +55,32 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.reparo.ui.navigation.Explore
 import com.example.reparo.ui.navigation.Registration
+import com.example.reparo.ui.viewmodel.AuthState
+import com.example.reparo.ui.viewmodel.AuthViewModel
 
 @Composable
 fun LoginScreen(
-    navController: NavController
+    navController: NavController,
+    authViewModel: AuthViewModel
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val authState = authViewModel.authState.observeAsState()
+    val isLoading = authState.value is AuthState.Loading
+    val context = LocalContext.current
 
+
+
+    LaunchedEffect(authState.value) {
+        when(authState.value){
+            is AuthState.Authenticated -> navController.navigate(Explore)
+            is AuthState.Error -> Toast.makeText(context,
+                (authState.value as AuthState.Error).message, Toast.LENGTH_SHORT).show()
+            else -> Unit
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -129,26 +153,56 @@ fun LoginScreen(
         }
 
         Spacer(modifier = Modifier.height(18.dp))
+        val buttonWidth by animateDpAsState(
+            targetValue = if (isLoading) 56.dp else 350.dp,
+            label = "button_width_anim"
+        )
+
+        val buttonCorner by animateDpAsState(
+            targetValue = if (isLoading) 28.dp else 28.dp,
+            label = "button_corner_anim"
+        )
+
         Button(
             onClick = {
-                // sign in
-                navController.navigate(Explore)
-                keyboardController?.hide()
+                authViewModel.login(email, password)
             },
             modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
+                .width(buttonWidth)
+                .height(56.dp)
+                .align(Alignment.CenterHorizontally),
+            shape = RoundedCornerShape(buttonCorner),
+            contentPadding = PaddingValues(0.dp),
+            enabled = !isLoading,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF6200EE)
-            ),
-            shape = RoundedCornerShape(28.dp)
-        ) {
-            Text(
-                text = "Sign In",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
+                containerColor = Color(0xFF6200EE),
+                disabledContainerColor = Color(0xFF6200EE)
             )
+        ) {
+            AnimatedContent(
+                targetState = isLoading,
+                label = "button_content"
+            ) { loading ->
+                if (loading) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(40.dp),
+                            strokeWidth = 4.dp,
+                            color = Color.White
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "Sign In",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
 
         Row(
