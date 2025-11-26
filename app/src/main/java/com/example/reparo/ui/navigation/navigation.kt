@@ -9,10 +9,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.example.reparo.ui.view.ExploreScreen
 import com.example.reparo.ui.view.LoginScreen
 import com.example.reparo.ui.view.ManualScreen
@@ -22,6 +24,7 @@ import com.example.reparo.ui.view.ProfileScreen
 import com.example.reparo.ui.view.SignUpScreen
 import com.example.reparo.ui.view.SplashScreenPager
 import com.example.reparo.ui.viewmodel.AuthViewModel
+import com.example.reparo.ui.viewmodel.ManualViewModel
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -33,19 +36,18 @@ object Explore
 @Serializable
 object Manual
 @Serializable
-object Upload
-@Serializable
 object Profile
 @Serializable
 object Start
 @Serializable
-object ManualViewer
+data class ManualViewer(val manualId: Long = 0L)
 @Serializable
 object MyManual
 
 @Composable
 fun AppNavigation(){
     val authViewModel = viewModel<AuthViewModel>()
+    val manualViewModel = viewModel <ManualViewModel>()
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = Start,
         enterTransition = {
@@ -119,13 +121,12 @@ fun AppNavigation(){
         ){
         composable<Start>{
             SplashScreenPager(onGetStarted = {
-                navController.navigate(Registration){
+                navController.navigate(Login){
                     popUpTo( Start ) {inclusive=true}
                 }
             })
         }
         composable<Registration>{
-//            val authViewModel = viewModel<AuthViewModel>()
             SignUpScreen(
                 navController,
                 authViewModel
@@ -143,11 +144,6 @@ fun AppNavigation(){
                 authViewModel
             )
         }
-//        composable<Upload>{
-//            SignUpScreen(
-//                navController
-//            )
-//        }
         composable<Profile>{
             ProfileScreen(
                 navController,
@@ -163,15 +159,18 @@ fun AppNavigation(){
         composable<MyManual> {
             MyUploadsScreen(
                 navController,
-                authViewModel
+                authViewModel,
+                manualViewModel
             )
         }
 
-        composable<ManualViewer> {
+        composable<ManualViewer> { backStackEntry ->
+            val args = backStackEntry.toRoute<ManualViewer>()
             ManualViewerScreen(
-                navController,
-                authViewModel,
-                ""
+                navController = navController,
+                authViewModel = authViewModel,
+                manualViewModel = hiltViewModel(),
+                manualId = args.manualId
             )
         }
     }

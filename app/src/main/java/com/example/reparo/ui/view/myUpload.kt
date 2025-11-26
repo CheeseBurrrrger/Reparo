@@ -1,8 +1,8 @@
 package com.example.reparo.ui.view
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,75 +18,99 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.example.reparo.domain.model.Manual
 import com.example.reparo.ui.navigation.Login
-import com.example.reparo.ui.viewmodel.AuthState
-import com.example.reparo.ui.viewmodel.AuthViewModel
-
-data class MyUpload(
-    val id: String,
-    val title: String,
-    val brand: String,
-    val category: String,
-    val uploadDate: String,
-    val downloads: Int,
-    val icon: Int
-)
+import com.example.reparo.ui.viewmodel.*
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyUploadsScreen(
     navController: NavController,
-    authViewModel: AuthViewModel
+    authViewModel: AuthViewModel,
+    manualViewModel: ManualViewModel
 ) {
+    val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
-    var selectedUpload by remember { mutableStateOf<MyUpload?>(null) }
+    var selectedManual by remember { mutableStateOf<Manual?>(null) }
 
-    // Sample data - replace with actual data from repository/API
-    val myUploads = remember {
-        listOf(
-            MyUpload(
-                id = "1",
-                title = "Engine Mechanical",
-                brand = "BMW",
-                category = "Engine",
-                uploadDate = "Nov 20, 2024",
-                downloads = 156,
-                icon = com.example.reparo.R.drawable.bmw_logo
-            ),
-            MyUpload(
-                id = "2",
-                title = "Fuel System",
-                brand = "BMW",
-                category = "Engine",
-                uploadDate = "Nov 18, 2024",
-                downloads = 89,
-                icon = com.example.reparo.R.drawable.bmw_logo
-            ),
-            MyUpload(
-                id = "3",
-                title = "GS7D36SG Wiring",
-                brand = "BMW",
-                category = "Drivetrain",
-                uploadDate = "Nov 15, 2024",
-                downloads = 234,
-                icon = com.example.reparo.R.drawable.bmw_logo
-            )
-        )
-    }
     val authState = authViewModel.authState.observeAsState()
+    val manualsState by manualViewModel.manualsState.collectAsState()
+    val updateState by manualViewModel.updateState.collectAsState()
+    val deleteState by manualViewModel.deleteState.collectAsState()
 
+    val currentUserEmail = authViewModel.getCurrentUserEmail()
+
+    // Load manuals on screen start
+    LaunchedEffect(currentUserEmail) {
+        currentUserEmail?.let {
+            manualViewModel.loadManualsByUser(it)
+        }
+    }
+
+    // Handle auth state
     LaunchedEffect(authState.value) {
-        when(authState.value){
+        when(authState.value) {
             is AuthState.Unauthenticated -> navController.navigate(Login)
             else -> Unit
         }
     }
+
+    // Handle update state
+    LaunchedEffect(updateState) {
+        when(updateState) {
+            is UploadState.Success -> {
+                Toast.makeText(context, "Manual updated successfully!", Toast.LENGTH_SHORT).show()
+                manualViewModel.resetUpdateState()
+                // Reload manuals
+                currentUserEmail?.let {
+                    delay(500)
+                    manualViewModel.loadManualsByUser(it)
+                }
+            }
+            is UploadState.Error -> {
+                Toast.makeText(
+                    context,
+                    "Update failed: ${(updateState as UploadState.Error).message}",
+                    Toast.LENGTH_SHORT
+                ).show()
+                manualViewModel.resetUpdateState()
+            }
+            else -> Unit
+        }
+    }
+
+    // Handle delete state
+    LaunchedEffect(deleteState) {
+        when(deleteState) {
+            is UploadState.Success -> {
+                Toast.makeText(context, "Manual deleted successfully!", Toast.LENGTH_SHORT).show()
+                manualViewModel.resetDeleteState()
+                // Reload manuals
+                currentUserEmail?.let {
+                    delay(500)
+                    manualViewModel.loadManualsByUser(it)
+                }
+            }
+            is UploadState.Error -> {
+                Toast.makeText(
+                    context,
+                    "Delete failed: ${(deleteState as UploadState.Error).message}",
+                    Toast.LENGTH_SHORT
+                ).show()
+                manualViewModel.resetDeleteState()
+            }
+            else -> Unit
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -105,84 +129,146 @@ fun MyUploadsScreen(
             )
         }
     ) { paddingValues ->
-        if (myUploads.isEmpty()) {
-            // Empty State
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(32.dp)
+        when(val state = manualsState) {
+            is ManualsState.Loading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.CloudUpload,
-                        contentDescription = null,
-                        modifier = Modifier.size(80.dp),
-                        tint = Color(0xFFBDBDBD)
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "No Uploads Yet",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF8E8E93)
-                    )
-                    Text(
-                        text = "Your uploaded manuals will appear here",
-                        fontSize = 14.sp,
-                        color = Color(0xFFBDBDBD),
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
+                    CircularProgressIndicator(color = Color(0xFF6B2C91))
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFFF8F8F8))
-                    .padding(paddingValues)
-            ) {
-                item {
-                    // Stats Summary
-                    UploadStats(
-                        totalUploads = myUploads.size,
-                        totalDownloads = myUploads.sumOf { it.downloads }
-                    )
-                }
+            is ManualsState.Success -> {
+                val manuals = state.manuals
 
-                items(
-                    items = myUploads,
-                    key = { upload -> upload.id }
-                ) { upload ->
-                    MyUploadItem(
-                        upload = upload,
-                        onEditClick = {
-                            selectedUpload = upload
-                            showEditDialog = true
-                        },
-                        onDeleteClick = {
-                            selectedUpload = upload
-                            showDeleteDialog = true
-                        },
-                        onClick = {
-                            // Navigate to manual viewer
-                            // navController.navigate("manual_viewer/${upload.id}")
+                if (manuals.isEmpty()) {
+                    // Empty State
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(paddingValues),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CloudUpload,
+                                contentDescription = null,
+                                modifier = Modifier.size(80.dp),
+                                tint = Color(0xFFBDBDBD)
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "No Uploads Yet",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF8E8E93)
+                            )
+                            Text(
+                                text = "Your uploaded manuals will appear here",
+                                fontSize = 14.sp,
+                                color = Color(0xFFBDBDBD),
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
                         }
-                    )
-                }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFF8F8F8))
+                            .padding(paddingValues)
+                    ) {
+                        item {
+                            // Stats Summary
+                            UploadStats(
+                                totalUploads = manuals.size,
+                                totalDownloads = 0 // You can add download tracking later
+                            )
+                        }
 
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
+                        items(
+                            items = manuals,
+                            key = { manual -> manual.id!! }
+                        ) { manual ->
+                            MyUploadItem(
+                                manual = manual,
+                                onEditClick = {
+                                    selectedManual = manual
+                                    showEditDialog = true
+                                },
+                                onDeleteClick = {
+                                    selectedManual = manual
+                                    showDeleteDialog = true
+                                },
+                                onClick = {
+                                    // Navigate to manual viewer
+                                }
+                            )
+                        }
+
+                        item {
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+                    }
                 }
             }
+            is ManualsState.Error -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Error,
+                            contentDescription = null,
+                            modifier = Modifier.size(80.dp),
+                            tint = Color.Red
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Error Loading Manuals",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF8E8E93)
+                        )
+                        Text(
+                            text = state.message,
+                            fontSize = 14.sp,
+                            color = Color(0xFFBDBDBD),
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                        Button(
+                            onClick = {
+                                currentUserEmail?.let {
+                                    manualViewModel.loadManualsByUser(it)
+                                }
+                            },
+                            modifier = Modifier.padding(top = 16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF6B2C91)
+                            )
+                        ) {
+                            Text("Retry")
+                        }
+                    }
+                }
+            }
+            else -> Unit
         }
     }
 
     // Delete Confirmation Dialog
-    if (showDeleteDialog && selectedUpload != null) {
+    if (showDeleteDialog && selectedManual != null) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             icon = {
@@ -199,14 +285,18 @@ fun MyUploadsScreen(
                 )
             },
             text = {
-                Text("Are you sure you want to delete \"${selectedUpload?.title}\"? This action cannot be undone.")
+                Text("Are you sure you want to delete \"${selectedManual?.unitName}\"? This action cannot be undone.")
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        // Handle delete logic here
+                        selectedManual?.let { manual ->
+                            manual.id?.let { id ->
+                                manualViewModel.deleteManual(id, manual.pdfUrl)
+                            }
+                        }
                         showDeleteDialog = false
-                        selectedUpload = null
+                        selectedManual = null
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.Red
@@ -219,7 +309,7 @@ fun MyUploadsScreen(
                 TextButton(
                     onClick = {
                         showDeleteDialog = false
-                        selectedUpload = null
+                        selectedManual = null
                     }
                 ) {
                     Text("Cancel")
@@ -231,17 +321,21 @@ fun MyUploadsScreen(
     }
 
     // Edit Dialog
-    if (showEditDialog && selectedUpload != null) {
+    if (showEditDialog && selectedManual != null) {
         EditManualDialog(
-            upload = selectedUpload!!,
+            manual = selectedManual!!,
             onDismiss = {
                 showEditDialog = false
-                selectedUpload = null
+                selectedManual = null
             },
-            onSave = { updatedTitle, updatedCategory ->
-                // Handle update logic here
+            onSave = { updatedUnitName, updatedCategory ->
+                selectedManual?.let { manual ->
+                    manual.id?.let { id ->
+                        manualViewModel.updateManual(id, updatedUnitName, updatedCategory)
+                    }
+                }
                 showEditDialog = false
-                selectedUpload = null
+                selectedManual = null
             }
         )
     }
@@ -278,12 +372,7 @@ fun UploadStats(totalUploads: Int, totalDownloads: Int) {
                 )
             }
 
-            VerticalDivider(
-                modifier = Modifier
-                    .height(50.dp)
-                    .width(1.dp),
-                color = Color.White.copy(alpha = 0.3f)
-            )
+            Spacer(modifier = Modifier.width(32.dp))
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -306,12 +395,19 @@ fun UploadStats(totalUploads: Int, totalDownloads: Int) {
 
 @Composable
 fun MyUploadItem(
-    upload: MyUpload,
+    manual: Manual,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onClick: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
+
+    // Map brand to logo - gunakan drawable yang ada
+    val brandLogo = when(manual.carBrand.lowercase()) {
+        "bmw" -> com.example.reparo.R.drawable.bmw_logo
+        "toyota" -> com.example.reparo.R.drawable.toyota_logo
+        else -> com.example.reparo.R.drawable.bmw_logo // default
+    }
 
     Card(
         modifier = Modifier
@@ -329,8 +425,8 @@ fun MyUploadItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
-                painter = painterResource(id = upload.icon),
-                contentDescription = upload.brand,
+                painter = painterResource(id = brandLogo),
+                contentDescription = manual.carBrand,
                 modifier = Modifier
                     .size(54.dp)
                     .clip(CircleShape)
@@ -342,42 +438,25 @@ fun MyUploadItem(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = upload.title,
+                    text = manual.unitName,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.Black
                 )
 
                 Text(
-                    text = upload.category,
+                    text = "${manual.carBrand} • ${manual.category}",
                     fontSize = 14.sp,
                     color = Color(0xFF3A3A3C),
                     modifier = Modifier.padding(top = 2.dp)
                 )
 
-                Row(
-                    modifier = Modifier.padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = Color(0xFF8E8E93)
-                    )
-                    Text(
-                        text = "${upload.downloads} downloads",
-                        fontSize = 12.sp,
-                        color = Color(0xFF8E8E93),
-                        modifier = Modifier.padding(start = 4.dp)
-                    )
-
-                    Text(
-                        text = " • ${upload.uploadDate}",
-                        fontSize = 12.sp,
-                        color = Color(0xFF8E8E93)
-                    )
-                }
+                Text(
+                    text = manual.coreSystem,
+                    fontSize = 12.sp,
+                    color = Color(0xFF8E8E93),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
 
             Box {
@@ -437,12 +516,12 @@ fun MyUploadItem(
 
 @Composable
 fun EditManualDialog(
-    upload: MyUpload,
+    manual: Manual,
     onDismiss: () -> Unit,
     onSave: (String, String) -> Unit
 ) {
-    var title by remember { mutableStateOf(upload.title) }
-    var category by remember { mutableStateOf(upload.category) }
+    var unitName by remember { mutableStateOf(manual.unitName) }
+    var category by remember { mutableStateOf(manual.category) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -455,9 +534,9 @@ fun EditManualDialog(
         text = {
             Column {
                 OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Title") },
+                    value = unitName,
+                    onValueChange = { unitName = it },
+                    label = { Text("Unit Name") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -475,11 +554,11 @@ fun EditManualDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSave(title, category) },
+                onClick = { onSave(unitName, category) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF6B2C91)
                 ),
-                enabled = title.isNotBlank() && category.isNotBlank()
+                enabled = unitName.isNotBlank() && category.isNotBlank()
             ) {
                 Text("Save")
             }

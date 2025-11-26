@@ -1,6 +1,9 @@
 package com.example.reparo.ui.view
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,13 +19,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.reparo.ui.navigation.Login
 import com.example.reparo.ui.viewmodel.AuthState
 import com.example.reparo.ui.viewmodel.AuthViewModel
+import com.example.reparo.ui.viewmodel.ManualViewModel
 
 data class ManualDetail(
     val id: String,
@@ -44,15 +50,32 @@ data class ManualDetail(
 fun ManualViewerScreen(
     navController: NavController,
     authViewModel: AuthViewModel,
-    manualId: String // Pass this from navigation
+    manualViewModel: ManualViewModel = hiltViewModel(),
+    manualId: Long?
 ) {
+    val context = LocalContext.current
     var isSaved by remember { mutableStateOf(false) }
     var showDownloadDialog by remember { mutableStateOf(false) }
     var isDownloading by remember { mutableStateOf(false) }
+    val selectedManual by manualViewModel.selectedManual.collectAsState()
 
-    // Sample data - replace with actual data from repository/API
-    val manual = ManualDetail(
-        id = manualId,
+    val finalManual = selectedManual?.let { m ->
+        ManualDetail(
+            id = m.id.toString(),
+            title = m.unitName,
+            brand = m.carBrand,
+            model = m.unitName,
+            category = m.category,
+            coreSystem = m.coreSystem,
+            uploadedBy = m.uploadedBy,
+            uploadDate = m.createdAt ?: "Unknown",
+            fileSize = "N/A",
+            downloads = 0,
+            pdfUrl = m.pdfUrl,
+            isSaved = false
+        )
+    } ?: ManualDetail(
+        id = manualId.toString(),
         title = "Engine Mechanical",
         brand = "BMW",
         model = "G20 M340i",
@@ -65,16 +88,20 @@ fun ManualViewerScreen(
         pdfUrl = "sample_url",
         isSaved = false
     )
-
-    isSaved = manual.isSaved
+    isSaved = finalManual.isSaved
     val authState = authViewModel.authState.observeAsState()
-
+    LaunchedEffect(manualId) {
+        manualId?.let {
+            manualViewModel.loadManualById(it)
+        }
+    }
     LaunchedEffect(authState.value) {
         when(authState.value){
             is AuthState.Unauthenticated -> navController.navigate(Login)
             else -> Unit
         }
     }
+
     Scaffold(
         topBar = {
             ManualViewerTopBar(
@@ -86,7 +113,9 @@ fun ManualViewerScreen(
         bottomBar = {
             ManualViewerBottomBar(
                 onDownloadClick = { showDownloadDialog = true },
-                onOpenPdfClick = { /* Open PDF viewer */ }
+                onOpenPdfClick = {
+                    openPdf(context, finalManual.pdfUrl)
+                }
             )
         }
     ) { paddingValues ->
@@ -98,22 +127,22 @@ fun ManualViewerScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             // Manual Header
-            ManualHeader(manual = manual)
+            ManualHeader(manual = finalManual)
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // Manual Info Card
-            ManualInfoCard(manual = manual)
+            ManualInfoCard(manual = finalManual)
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // PDF Preview/Placeholder
-            PDFPreviewCard(manual = manual)
+            PDFPreviewCard(manual = finalManual)
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // About Section
-            AboutSection(manual = manual)
+            AboutSection(manual = finalManual)
 
             Spacer(modifier = Modifier.height(100.dp))
         }
@@ -138,9 +167,9 @@ fun ManualViewerScreen(
             },
             text = {
                 Column {
-                    Text("${manual.title}")
+                    Text("${finalManual.title}")
                     Text(
-                        "File size: ${manual.fileSize}",
+                        "File size: ${finalManual.fileSize}",
                         fontSize = 14.sp,
                         color = Color(0xFF8E8E93),
                         modifier = Modifier.padding(top = 4.dp)
@@ -152,7 +181,6 @@ fun ManualViewerScreen(
                     onClick = {
                         isDownloading = true
                         showDownloadDialog = false
-                        // Handle download logic here
                         // Download PDF file
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -174,7 +202,6 @@ fun ManualViewerScreen(
         )
     }
 
-    // Download Progress
     if (isDownloading) {
         Box(
             modifier = Modifier
@@ -475,6 +502,13 @@ fun PDFPreviewCard(manual: ManualDetail) {
             }
         }
     }
+}
+fun openPdf(context: Context, url: String) {
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(Uri.parse(url), "application/pdf")
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    }
+    context.startActivity(intent)
 }
 
 @Composable

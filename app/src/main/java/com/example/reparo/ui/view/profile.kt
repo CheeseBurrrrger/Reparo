@@ -53,14 +53,16 @@ fun ProfileScreen(
     val bottomBarVisible = remember { mutableStateOf(true) }
     var showUploadDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
-
-    // Sample user data
-    val userName = "Akhtar"
-    val userEmail = "akhtar@reparo.com"
+    val supabaseUser by authViewModel.currentSupabaseUser.collectAsState()
+    LaunchedEffect(Unit) {
+        authViewModel.whoIam()
+    }
+    val userName = supabaseUser?.username?.takeIf { it.isNotBlank() } ?: "Not set"
+    val userEmail = supabaseUser?.email ?: "No email"
     val userStats = UserStats(
-        uploads = 24,
-        downloads = 156,
-        contributions = 89
+        uploads = supabaseUser?.upload?.toInt() ?: 0,
+        downloads = supabaseUser?.download?.toInt() ?: 0,
+        contributions = (supabaseUser?.upload?.toInt() ?: 0) + (supabaseUser?.download?.toInt() ?: 0) * 2
     )
     val authState = authViewModel.authState.observeAsState()
 
@@ -70,7 +72,6 @@ fun ProfileScreen(
             else -> Unit
         }
     }
-    // Optimized scroll detection
     LaunchedEffect(listState) {
         var previousIndex = 0
         var previousScrollOffset = 0

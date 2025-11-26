@@ -34,7 +34,9 @@ import androidx.compose.ui.window.DialogProperties
 fun UploadDialog(
     isOpen: Boolean,
     onDismiss: () -> Unit,
-    onUpload: (String, String, String, String, Uri?) -> Unit
+    onUpload: (String, String, String, String, Uri?) -> Unit,
+    isUploading: Boolean = false
+
 ) {
     var selectedBrand by remember { mutableStateOf("BMW") }
     var selectedCoreSystem by remember { mutableStateOf("Powertrain / Engine") }
@@ -64,10 +66,14 @@ fun UploadDialog(
 
     if (isOpen) {
         Dialog(
-            onDismissRequest = onDismiss,
+            onDismissRequest = {
+                if (!isUploading) onDismiss()
+            },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
+                decorFitsSystemWindows = false,
+                dismissOnBackPress = !isUploading,
+                dismissOnClickOutside = !isUploading
             )
         ) {
             Box(
@@ -207,14 +213,24 @@ fun UploadDialog(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF6B2C91)
                             ),
-                            enabled = unitName.isNotBlank()
+                            enabled = unitName.isNotBlank() &&
+                                    selectedFileUri != null &&
+                                    !isUploading
                         ) {
-                            Text(
-                                text = "Upload",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
+                            if (isUploading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text(
+                                    text = "Upload",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))

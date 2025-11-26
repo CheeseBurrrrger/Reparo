@@ -165,7 +165,7 @@ fun SignUpScreen(
 
         Button(
             onClick = {
-                authViewModel.signup(email, password)
+                authViewModel.signup(email, password,username)
             },
             modifier = Modifier
                 .width(buttonWidth)
