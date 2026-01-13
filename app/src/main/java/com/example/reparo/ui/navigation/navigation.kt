@@ -43,6 +43,7 @@ object Start
 data class ManualViewer(val manualId: Long = 0L)
 @Serializable
 object MyManual
+//1oQoeorqfPqhZEribIjbs1gmdbQjQm0DV
 
 @Composable
 fun AppNavigation(){
